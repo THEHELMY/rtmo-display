@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RTMO — Affichage TV</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: var(--bg);
+    }
+    .tv-wrap {
+      width: 100vw; height: 100vh;
+      display: flex; flex-direction: column;
+      padding: 40px 60px;
+      box-sizing: border-box;
+    }
+    .tv-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 24px;
+    }
+    .tv-header h1 {
+      font-family: var(--font-display);
+      font-size: 32px; font-weight: 900; letter-spacing: -0.01em;
+      margin: 0;
+    }
+    .tv-header .tv-clock {
+      font-family: var(--font-mono);
+      font-size: 22px; font-weight: 700; color: var(--muted);
+    }
+    .tv-status {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 13px; color: var(--muted); font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .tv-status .dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: #4ade80; box-shadow: 0 0 8px #4ade80;
+    }
+    .tv-status.error .dot { background: #f87171; box-shadow: 0 0 8px #f87171; }
+
+    .tv-body {
+      flex: 1; position: relative;
+      min-height: 0;
+    }
+    .tv-slide {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; justify-content: center;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.6s ease;
+    }
+    .tv-slide.active { opacity: 1; pointer-events: auto; }
+
+    /* progress dots indicator */
+    .tv-dots {
+      display: flex; gap: 10px; justify-content: center; margin-top: 28px;
+    }
+    .tv-dots .d {
+      width: 12px; height: 12px; border-radius: 50%;
+      background: var(--line-soft); transition: all 0.3s ease;
+    }
+    .tv-dots .d.on { background: var(--blue); width: 32px; border-radius: 6px; }
+
+    /* SLIDE 1 — Progress */
+    .tv-progress { text-align: center; }
+    .tv-team-name {
+      font-size: 22px; font-weight: 800; letter-spacing: 0.14em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
+    }
+    .tv-pct {
+      font-family: var(--font-display);
+      font-size: 220px; font-weight: 900; line-height: 1;
+      color: var(--blue);
+    }
+    .tv-pct .sign { font-size: 90px; opacity: 0.5; }
+    .tv-progress-track {
+      position: relative; height: 28px; border-radius: 14px;
+      background: var(--surface-2); overflow: hidden; margin: 30px auto;
+      max-width: 900px; border: 1px solid var(--line-soft);
+    }
+    .tv-progress-fill {
+      position: absolute; inset: 0; width: 0%;
+      background: linear-gradient(90deg, var(--blue), var(--yellow));
+      border-radius: 14px; transition: width 1s ease;
+    }
+    .tv-progress-meta {
+      font-family: var(--font-mono); font-size: 28px; font-weight: 700;
+      color: var(--text);
+    }
+    .tv-progress-meta strong { color: var(--blue); font-size: 36px; }
+
+    /* SLIDE 2 — Leaderboard */
+    .tv-lb-title {
+      font-family: var(--font-display); font-size: 40px; font-weight: 900;
+      text-align: center; margin-bottom: 30px;
+    }
+    .tv-lb-list { max-width: 1000px; margin: 0 auto; width: 100%; }
+    .tv-lb-row {
+      display: grid; grid-template-columns: 80px 1fr 200px;
+      align-items: center; gap: 20px;
+      padding: 14px 24px; border-bottom: 1px solid var(--line-soft);
+      font-size: 28px;
+    }
+    .tv-lb-row:first-child { background: var(--yellow); border-radius: 12px; border-bottom: none; }
+    .tv-lb-row:first-child .tv-lb-rank,
+    .tv-lb-row:first-child .tv-lb-name,
+    .tv-lb-row:first-child .tv-lb-score { color: var(--ink); }
+    .tv-lb-rank {
+      font-family: var(--font-display); font-size: 36px; font-weight: 900;
+      color: var(--muted); text-align: center;
+    }
+    .tv-lb-name { font-weight: 700; }
+    .tv-lb-pr-sub { font-size: 18px; color: var(--muted); margin-left: 8px; }
+    .tv-lb-score {
+      font-family: var(--font-display); font-size: 36px; font-weight: 900;
+      text-align: right; color: var(--blue);
+    }
+    .tv-lb-row:first-child .tv-lb-score { color: var(--ink); }
+
+    /* SLIDE 3 — Top Performer */
+    .tv-top { text-align: center; }
+    .tv-top-badge {
+      display: inline-block; background: var(--yellow); color: var(--ink);
+      font-family: var(--font-display); font-weight: 900; font-size: 28px;
+      width: 64px; height: 64px; line-height: 64px; border-radius: 12px;
+      margin-bottom: 24px;
+    }
+    .tv-top-title {
+      font-size: 24px; font-weight: 800; letter-spacing: 0.2em;
+      text-transform: uppercase; color: var(--yellow); margin-bottom: 18px;
+    }
+    .tv-top-name {
+      font-family: var(--font-display); font-size: 64px; font-weight: 900;
+      margin-bottom: 20px;
+    }
+    .tv-top-score {
+      font-family: var(--font-display); font-size: 240px; font-weight: 900;
+      color: var(--yellow); line-height: 1;
+    }
+    .tv-top-label {
+      font-size: 22px; letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--muted); margin-top: 12px;
+    }
+
+    /* SLIDE 4 — J-1 comparison */
+    .tv-cmp { text-align: center; }
+    .tv-cmp-title {
+      font-size: 24px; font-weight: 800; letter-spacing: 0.14em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 30px;
+    }
+    .tv-cmp-row {
+      display: flex; justify-content: center; align-items: center; gap: 60px;
+    }
+    .tv-cmp-col { text-align: center; }
+    .tv-cmp-label {
+      font-size: 22px; color: var(--muted); font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 10px;
+    }
+    .tv-cmp-value {
+      font-family: var(--font-display); font-size: 130px; font-weight: 900;
+    }
+    .tv-cmp-vs { font-size: 48px; color: var(--muted); font-weight: 900; }
+    .tv-cmp-diff {
+      margin-top: 36px; font-family: var(--font-mono); font-size: 36px; font-weight: 800;
+    }
+    .tv-cmp-diff.ahead { color: #4ade80; }
+    .tv-cmp-diff.behind { color: #f87171; }
+    .tv-cmp-diff.even { color: var(--muted); }
+
+    .tv-empty {
+      text-align: center; font-size: 28px; color: var(--muted); font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+
+<div class="tv-wrap">
+  <div class="tv-header">
+    <h1>🏆 <span id="tv-team-name">SACMRC</span> — RTMO Tracker</h1>
+    <div class="tv-status" id="tv-status"><span class="dot"></span><span id="tv-status-text">Connexion…</span></div>
+    <div class="tv-clock" id="tv-clock">--:--:--</div>
+  </div>
+
+  <div class="tv-body">
+    <!-- SLIDE 1 — Progress -->
+    <div class="tv-slide tv-progress active" id="slide-progress">
+      <div class="tv-team-name" id="tv-progress-team">PROGRESSION ÉQUIPE</div>
+      <div class="tv-pct"><span id="tv-pct-value">0</span><span class="sign">%</span></div>
+      <div class="tv-progress-track"><div class="tv-progress-fill" id="tv-progress-fill"></div></div>
+      <div class="tv-progress-meta"><strong id="tv-total">0</strong> / <span id="tv-objective">0</span> renouvellements</div>
+    </div>
+
+    <!-- SLIDE 2 — Leaderboard -->
+    <div class="tv-slide" id="slide-leaderboard">
+      <div class="tv-lb-title">🥇 Classement</div>
+      <div class="tv-lb-list" id="tv-lb-list"></div>
+    </div>
+
+    <!-- SLIDE 3 — Top Performer -->
+    <div class="tv-slide tv-top" id="slide-top">
+      <div class="tv-top-badge">1</div>
+      <div class="tv-top-title">Top Performer</div>
+      <div class="tv-top-name" id="tv-top-name">—</div>
+      <div class="tv-top-score" id="tv-top-score">0</div>
+      <div class="tv-top-label">Renouvellements aujourd'hui</div>
+    </div>
+
+    <!-- SLIDE 4 — J-1 comparison -->
+    <div class="tv-slide tv-cmp" id="slide-compare">
+      <div class="tv-cmp-title">Aujourd'hui vs Hier (même heure)</div>
+      <div class="tv-cmp-row">
+        <div class="tv-cmp-col">
+          <div class="tv-cmp-label">Aujourd'hui</div>
+          <div class="tv-cmp-value" id="tv-cmp-today" style="color:var(--blue)">0</div>
+        </div>
+        <div class="tv-cmp-vs">VS</div>
+        <div class="tv-cmp-col">
+          <div class="tv-cmp-label">Hier</div>
+          <div class="tv-cmp-value" id="tv-cmp-yesterday" style="color:var(--muted)">0</div>
+        </div>
+      </div>
+      <div class="tv-cmp-diff" id="tv-cmp-diff"></div>
+    </div>
+  </div>
+
+  <div class="tv-dots">
+    <div class="d on" data-idx="0"></div>
+    <div class="d" data-idx="1"></div>
+    <div class="d" data-idx="2"></div>
+    <div class="d" data-idx="3"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const SCRIPT_URL = (function(){var _x=['https://scri','pt.google.co','m/macros/s/AKfycbzdzzOrKR8IxR','qD9FAIy_unOJJT5VrQGhWCpBukB3K4GZHZMkB-EPk5gdmxjLtiLdQl9g','/exec'];return _x.join('');})();
+
+const REFRESH_MS  = 4000;
+const ROTATE_MS   = 9000;
+
+const IS_FILE = location.protocol === 'file:';
+
+function jsonpRequest(url, timeoutMs) {
+  timeoutMs = timeoutMs || 12000;
+  return new Promise(function (resolve, reject) {
+    var cbName = '_tvCb_' + Date.now() + '_' + Math.floor(Math.random() * 99999);
+    var settled = false, scriptEl;
+    var timer = setTimeout(function () {
+      if (settled) return; settled = true; cleanup();
+      reject(new Error('timeout'));
+    }, timeoutMs);
+    function cleanup() {
+      delete window[cbName];
+      if (scriptEl && scriptEl.parentNode) scriptEl.parentNode.removeChild(scriptEl);
+    }
+    window[cbName] = function (data) {
+      if (settled) return; settled = true; clearTimeout(timer); cleanup(); resolve(data);
+    };
+    scriptEl = document.createElement('script');
+    var sep = url.indexOf('?') === -1 ? '?' : '&';
+    scriptEl.src = url + sep + 'callback=' + cbName;
+    scriptEl.onerror = function () {
+      if (settled) return; settled = true; clearTimeout(timer); cleanup(); reject(new Error('load error'));
+    };
+    document.head.appendChild(scriptEl);
+  });
+}
+
+async function apiRequest(params) {
+  const qs  = Object.keys(params).map(k => encodeURIComponent(k)+'='+encodeURIComponent(params[k])).join('&');
+  const url = SCRIPT_URL + '?' + qs;
+  if (IS_FILE) return jsonpRequest(url);
+  const r = await fetch(url, { redirect: 'follow' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+// ── Slide rotation ─────────────────────────────────────────────
+const slides = ['slide-progress', 'slide-leaderboard', 'slide-top', 'slide-compare'];
+let slideIdx = 0;
+
+function rotateSlide() {
+  slides.forEach((id, i) => {
+    document.getElementById(id).classList.toggle('active', i === slideIdx);
+  });
+  document.querySelectorAll('.tv-dots .d').forEach((d, i) => {
+    d.classList.toggle('on', i === slideIdx);
+  });
+  slideIdx = (slideIdx + 1) % slides.length;
+}
+
+// ── Clock ─────────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById('tv-clock').textContent = now.toLocaleTimeString('fr-FR');
+}
+
+// ── Render ─────────────────────────────────────────────────────
+function render(d) {
+  document.getElementById('tv-team-name').textContent = d.teamName || 'SACMRC';
+
+  // Progress
+  document.getElementById('tv-pct-value').textContent = d.percentage;
+  document.getElementById('tv-progress-fill').style.width = Math.min(100, d.percentage) + '%';
+  document.getElementById('tv-total').textContent = d.totalRTMO;
+  document.getElementById('tv-objective').textContent = d.objective;
+
+  // Leaderboard (top 8 for screen space)
+  const lb = (d.leaderboard || []).slice(0, 8);
+  const lbList = document.getElementById('tv-lb-list');
+  if (!lb.length) {
+    lbList.innerHTML = '<div class="tv-empty">Aucune donnée pour le moment.</div>';
+  } else {
+    lbList.innerHTML = lb.map((a, i) => {
+      const name = a.name
+        ? `${a.name}<span class="tv-lb-pr-sub">${a.pr}</span>`
+        : a.pr;
+      return `
+        <div class="tv-lb-row">
+          <div class="tv-lb-rank">${i+1}</div>
+          <div class="tv-lb-name">${name}</div>
+          <div class="tv-lb-score">${a.total}</div>
+        </div>`;
+    }).join('');
+  }
+
+  // Top performer
+  if (lb.length) {
+    const top = lb[0];
+    document.getElementById('tv-top-name').textContent = top.name || ('PR ' + top.pr);
+    document.getElementById('tv-top-score').textContent = top.total;
+  } else {
+    document.getElementById('tv-top-name').textContent = '—';
+    document.getElementById('tv-top-score').textContent = '0';
+  }
+
+  // J-1 comparison
+  const today = d.totalRTMO || 0;
+  const yest  = d.yesterdayAtSameTime || 0;
+  document.getElementById('tv-cmp-today').textContent = today;
+  document.getElementById('tv-cmp-yesterday').textContent = yest;
+  const diffEl = document.getElementById('tv-cmp-diff');
+  const diff = today - yest;
+  if (diff > 0) { diffEl.textContent = `▲ +${diff} vs hier`; diffEl.className = 'tv-cmp-diff ahead'; }
+  else if (diff < 0) { diffEl.textContent = `▼ ${diff} vs hier`; diffEl.className = 'tv-cmp-diff behind'; }
+  else { diffEl.textContent = `= même niveau qu'hier`; diffEl.className = 'tv-cmp-diff even'; }
+}
+
+// ── Polling ────────────────────────────────────────────────────
+async function poll() {
+  try {
+    const d = await apiRequest({ action: 'getData' });
+    if (!d.success) throw new Error(d.error || 'error');
+    render(d);
+    setStatus(true);
+  } catch (e) {
+    setStatus(false);
+    console.error('[TV] poll error:', e.message);
+  }
+}
+
+function setStatus(ok) {
+  const el = document.getElementById('tv-status');
+  const txt = document.getElementById('tv-status-text');
+  if (ok) { el.classList.remove('error'); txt.textContent = 'Connecté'; }
+  else    { el.classList.add('error');    txt.textContent = 'Reconnexion…'; }
+}
+
+// ── Wake Lock (prevent screen sleep) ─────────────────────────────
+async function keepAwake() {
+  try {
+    if ('wakeLock' in navigator) {
+      const lock = await navigator.wakeLock.request('screen');
+      document.addEventListener('visibilitychange', async () => {
+        if (document.visibilityState === 'visible') {
+          try { await navigator.wakeLock.request('screen'); } catch(e) {}
+        }
+      });
+      console.log('[TV] Wake lock active');
+      void lock;
+    }
+  } catch (e) { console.warn('[TV] Wake lock failed:', e.message); }
+}
+
+// ── Boot ───────────────────────────────────────────────────────
+poll();
+updateClock();
+setInterval(poll, REFRESH_MS);
+setInterval(updateClock, 1000);
+setInterval(rotateSlide, ROTATE_MS);
+keepAwake();
+</script>
+</body>
+</html>
